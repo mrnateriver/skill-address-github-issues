@@ -134,13 +134,13 @@ rather than specific numeric model versions:
 
 | Tier | OpenAI | Google Gemini |
 |---|---|---|
-| `top` | GPT Astra (latest) | Gemini Carbon (latest) |
-| `high` | GPT Sol (latest) | Gemini Carbon (latest; reasoning effort capped at `medium`) |
+| `top` | GPT Astra (latest) | Gemini Carbon (latest; reasoning effort capped at `high`) |
+| `high` | GPT Sol (latest) | Gemini Neon (latest; reasoning effort capped at `xhigh`) |
 | `middle` | GPT Terra (latest) | Gemini Hydrogen (latest; reasoning effort capped at `xhigh`) |
-| `low` | GPT Luna (latest) | Gemini Hydrogen (latest; reasoning effort capped at `medium`) |
+| `low` | GPT Luna (latest) | Gemini Hydrogen (latest; reasoning effort capped at `high`) |
 
 When a provider-tier entry specifies a reasoning-effort cap (such as Google
-Gemini `high` capped at `medium`), every subagent's target reasoning
+Gemini `top` capped at `high`), every subagent's target reasoning
 effort—whether from its role default or `--effort`—is clamped to
 `min(target_effort, cap)` on `low` < `medium` < `high` < `xhigh` < `max`. When
 no explicit cap is defined for the selected entry, no policy cap applies.

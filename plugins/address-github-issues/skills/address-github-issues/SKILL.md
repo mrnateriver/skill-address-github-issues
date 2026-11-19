@@ -61,14 +61,14 @@ Match model-family tiers to the active AI provider's latest available model fami
 
 | Tier | OpenAI | Google Gemini |
 |---|---|---|
-| `top` | GPT Astra (latest) | Gemini Carbon (latest) |
-| `high` | GPT Sol (latest) | Gemini Carbon (latest; reasoning effort capped at `medium`) |
+| `top` | GPT Astra (latest) | Gemini Carbon (latest; reasoning effort capped at `high`) |
+| `high` | GPT Sol (latest) | Gemini Neon (latest; reasoning effort capped at `xhigh`) |
 | `middle` | GPT Terra (latest) | Gemini Hydrogen (latest; reasoning effort capped at `xhigh`) |
-| `low` | GPT Luna (latest) | Gemini Hydrogen (latest; reasoning effort capped at `medium`) |
+| `low` | GPT Luna (latest) | Gemini Hydrogen (latest; reasoning effort capped at `high`) |
 
 Always resolve the latest compatible version of the mapped family available in the harness catalog. When running on another AI provider, map `top`, `high`, `middle`, and `low` to that provider's equivalent latest model families before applying [Subagent model selection](#subagent-model-selection).
 
-**Reasoning-effort caps:** A provider-tier entry may define an explicit upper cap on reasoning effort (for example, Google Gemini `high` maps to `Gemini Carbon (latest)` with reasoning effort capped at `medium`). Using `low` < `medium` < `high` < `xhigh` < `max`, clamp both role defaults and any user-supplied `--effort` argument to `min(target_effort, cap)`. Under a `medium` cap, `max`, `xhigh`, and `high` clamp to `medium`, `medium` stays `medium`, and `low` stays `low`. If a provider-tier entry defines no explicit cap, the usual flow applies without any cap.
+**Reasoning-effort caps:** A provider-tier entry may define an explicit upper cap on reasoning effort (for example, Google Gemini `top` maps to `Gemini Carbon (latest)` with reasoning effort capped at `high`). Using `low` < `medium` < `high` < `xhigh` < `max`, clamp both role defaults and any user-supplied `--effort` argument to `min(target_effort, cap)`. Under a `medium` cap, `max`, `xhigh`, and `high` clamp to `medium`, `medium` stays `medium`, and `low` stays `low`. If a provider-tier entry defines no explicit cap, the usual flow applies without any cap.
 
 **Available-range clamping and best-effort fallbacks:** If the resolved model family does not offer an automatically resolved reasoning effort, automatically clamp it to the nearest effort in the model's supported range (for example, `xhigh` clamps down to `high` when a model only supports `high`–`medium`–`low`; `low` clamps up to `medium` when a model only supports `medium`), log a mild warning, and continue. Fail only when invalid or unsupported values were explicitly specified by the user; whenever automatically resolved tiers, model families, or efforts do not match harness reality, log a mild warning and proceed with best-effort fallbacks.
 
