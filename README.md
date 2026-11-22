@@ -2,9 +2,11 @@
 
 A Codex plugin that packages the Address GitHub Issues skill. It inventories and
 triages issues, orders dependencies, and implements each issue or approved group.
-All modes work in dedicated Git worktrees. By default, delivery uses rebase-merged
-pull requests; optional flags deliver local fast-forwards to `main` or uncommitted
-changes in a dedicated worktree.
+All modes isolate mutating work in dedicated Git worktrees, while strictly
+read-only steps (preflight, triaging, debugging) may run directly on the trunk
+branch (`main`). By default, delivery uses rebase-merged pull requests; optional
+flags deliver local fast-forwards to `main` or uncommitted changes in a dedicated
+worktree.
 
 ## Install from GitHub
 
@@ -83,7 +85,9 @@ or combining a label filter with an explicit issue target are rejected.
 `--simple` starts every step directly in the current agent's existing session:
 preflight, inventory, triage, investigation, implementation, verification, and
 delivery. It spawns no subagents, including a root or coordinator wrapper, and
-works with every delivery mode. Work still happens in dedicated Git worktrees.
+works with every delivery mode. Mutating work still happens in dedicated Git
+worktrees, with the same exception allowing strictly read-only steps (preflight,
+triaging, debugging) on the trunk branch (`main`).
 It keeps the current session's model and reasoning effort; `--model` and
 `--effort` are validated but do not reconfigure the session, and this is reported
 when those flags are supplied. For example:
@@ -142,9 +146,14 @@ only supports `medium`), logging a mild warning and continuing. The workflow
 fails on invalid or unsupported model/effort settings only when explicitly
 specified by the user.
 
-Every mode uses dedicated worktrees for preflight, implementation, fixes, and
-validation, preserving pre-existing edits in the invoking checkout. `--no-pr`
-supports independent efforts in parallel, each in its own branch and worktree.
+Every mode requires dedicated worktrees for all mutating work—implementation,
+fixes, edits, and any validation, setup, or reproduction that modifies repository
+files or Git state—preserving pre-existing edits in the invoking checkout. As an
+exception, any strictly read-only step (such as preflight, triaging, research,
+planning, and read-only debugging) may be performed directly on the trunk branch
+(`main`) without creating a worktree, provided it leaves repository files, Git
+state, and pre-existing edits untouched. `--no-pr` supports independent efforts
+in parallel, each in its own branch and worktree.
 Before delivery, agents serialize integration across concurrent agents and runs,
 rebase onto the latest local `main`, resolve conflicts, rerun applicable checks,
 and fast-forward `main` with `--ff-only`. No merge commits are created on `main`.
