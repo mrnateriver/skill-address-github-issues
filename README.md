@@ -152,8 +152,15 @@ files or Git state—preserving pre-existing edits in the invoking checkout. As 
 exception, any strictly read-only step (such as preflight, triaging, research,
 planning, and read-only debugging) may be performed directly on the trunk branch
 (`main`) without creating a worktree, provided it leaves repository files, Git
-state, and pre-existing edits untouched. `--no-pr` supports independent efforts
-in parallel, each in its own branch and worktree.
+state, and pre-existing edits untouched. Both default and `--no-pr` modes make a
+best effort to group compatible issues together and run independent efforts in
+parallel, each in its own branch and worktree. Grouped efforts may verify and
+test all member issues in a single combined verification and test run rather than
+running separate per-issue runs. Issues are not serialized solely because they
+require browser tests on the same port or otherwise use a singleton testing
+entity; instead, the workflow isolates per-worktree test resources when feasible,
+serializes only the contested test step while keeping implementation parallel, or
+groups compatible issues together.
 Before delivery, agents serialize integration across concurrent agents and runs,
 rebase onto the latest local `main`, resolve conflicts, rerun applicable checks,
 and fast-forward `main` with `--ff-only`. No merge commits are created on `main`.
