@@ -60,27 +60,34 @@ analyzed during triage, investigation, planning, and verification.
 ### Delivery modes
 
 ```text
-$address-github-issues [issue-number-or-url | --label <label>] [--no-pr] [--no-commit] [--simple] [--effort max|xhigh|high|medium|low] [--model top|high|middle|low]
+$address-github-issues [issue-number-or-url | --label <label>] [--no-pr] [--no-commit] [--push] [--simple] [--effort max|xhigh|high|medium|low] [--model top|high|middle|low]
 ```
 
 | Mode | Workspace | Commits | Remote delivery |
 |---|---|---|---|
-| Default | Fresh branch and worktree per issue or approved group | Yes | Push, PR, checks, rebase-merge, issue closure |
-| `--no-pr` | Fresh branch and worktree per issue or approved group | One per validated issue or approved group; fast-forward local `main` | None |
-| `--no-commit` | Dedicated fresh branch and worktree for the entire run | None; all changes accumulate in one changeset | None |
+| Default | Fresh branch and worktree per issue or approved group | Yes | Push (after every commit with `--push`), PR, checks, rebase-merge, issue closure |
+| `--no-pr` | Fresh branch and worktree per issue or approved group | One per validated issue or approved group; fast-forward local `main` | None (or push `main` to `origin/main` after each effort with `--push`) |
+| `--no-commit` | Dedicated fresh branch and worktree for the entire run | None; all changes accumulate in one changeset | None (cannot combine with `--push`) |
 
-For example, prepare all open issues as uncommitted changes, or commit one issue
-locally:
+For example, prepare all open issues as uncommitted changes, commit one issue
+locally, or integrate and push `main` without creating a PR:
 
 ```text
 $address-github-issues --no-commit
 $address-github-issues 123 --no-pr
+$address-github-issues 123 --no-pr --push
 ```
 
 Flags may precede or follow the target argument. `--no-commit` implies `--no-pr`
-and takes precedence if both are supplied. Flags without an issue or label
-select all open issues; unknown flags, multiple labels, multiple issue targets,
-or combining a label filter with an explicit issue target are rejected.
+and takes precedence if both are supplied. `--push` pushes changes to `origin`
+after every commit: in `--no-pr` mode, it pushes `main` to `origin/main` after
+each effort is fast-forwarded into local `main` (without creating PRs or running
+PR-only checks); in PR mode, it pushes to the effort's feature branch after
+every commit (effectively a no-op when only one commit is made before the
+standard PR push, while pushing immediately after any additional or CI-fix
+commit). Flags without an issue or label select all open issues; unknown flags,
+multiple labels, multiple issue targets, combining a label filter with an
+explicit issue target, or combining `--push` with `--no-commit` are rejected.
 
 `--simple` starts every step directly in the current agent's existing session:
 preflight, inventory, triage, investigation, implementation, verification, and
@@ -163,18 +170,22 @@ serializes only the contested test step while keeping implementation parallel, o
 groups compatible issues together.
 Before delivery, agents serialize integration across concurrent agents and runs,
 rebase onto the latest local `main`, resolve conflicts, rerun applicable checks,
-and fast-forward `main` with `--ff-only`. No merge commits are created on `main`.
-Dependent efforts start from `main` after their prerequisites are integrated.
-Once changes are merged into local `main` in `--no-pr` mode, any worktrees
-created as part of the workflow are unregistered and fully deleted along with
-all contents on disk; default PR mode and `--no-commit` retain their worktrees.
+and fast-forward `main` with `--ff-only` (pushing `main` to `origin/main` when
+`--push` is supplied). No merge commits are created on `main`. Dependent efforts
+start from `main` after their prerequisites are integrated. Once changes are
+merged into local `main` (and pushed when `--push` is supplied) in `--no-pr`
+mode, any worktrees created as part of the workflow are unregistered and fully
+deleted along with all contents on disk; default PR mode and `--no-commit`
+retain their worktrees.
 
 `--no-commit` keeps efforts sequential in one dedicated run worktree, where later
 issues can use earlier validated changes. It leaves those changes uncommitted
 and does not update `main`. If an attempted effort exhausts its fix attempts in
 either reduced mode, implementation stops with earlier work and unfinished
-changes preserved. Reduced modes leave GitHub issues open and report local
-validation separately from omitted PR-only checks and delivery steps.
+changes preserved. Reduced modes without `--push` leave GitHub issues open and
+report local validation separately from omitted PR-only checks and delivery
+steps; `--no-pr --push` pushes integrated `main` commits to `origin/main` while
+still omitting PR-only checks and PR delivery.
 
 Both workflows exercise required tooling before implementation. Unexpected setup,
 dependency, test infrastructure, formatting, or reporting failures must be fixed
@@ -186,7 +197,8 @@ tooling repairs are forbidden; unresolved tooling after that round blocks delive
 
 - Git and authenticated GitHub read access (for example, GitHub CLI via
   `gh auth login`). Default mode additionally requires permission to push
-  branches, create pull requests, rebase-merge them, and close issues.
+  branches, create pull requests, rebase-merge them, and close issues;
+  `--no-pr --push` requires permission to push `main` to `origin/main`.
 - For the standard workflow, an agent harness supporting subagent delegation.
   Roles default to `xhigh` for analytical and verification work and `medium` for
   coordinators, implementation, and corrective edits unless `--effort` overrides
@@ -212,9 +224,11 @@ tooling repairs are forbidden; unresolved tooling after that round blocks delive
   base in every mode. Default mode requires a clean local `main` that can be
   safely fast-forwarded to `origin/main`, with required checks and branch
   protections permitting rebase merging. `--no-pr` requires a clean checkout
-  holding local `main` for fast-forward integration, but does not require it to
-  match `origin/main`. `--no-commit` never updates `main`. Pre-existing edits
-  remain in their original checkout; they are not copied into run worktrees.
+  holding local `main` for fast-forward integration; without `--push`, it does
+  not require local `main` to match `origin/main`, whereas `--no-pr --push`
+  requires `main` not to diverge from `origin/main`. `--no-commit` never
+  updates `main`. Pre-existing edits remain in their original checkout; they are
+  not copied into run worktrees.
 - The tools and environment needed to verify the target repository's artifacts.
   In the standard workflow, before issue inventory and processing, a preflight delegate
   determines verification steps from repository instructions, CI, manifests,
