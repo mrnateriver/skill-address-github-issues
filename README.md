@@ -60,7 +60,7 @@ analyzed during triage, investigation, planning, and verification.
 ### Delivery modes
 
 ```text
-$address-github-issues [issue-number-or-url | --label <label>] [--no-pr] [--no-commit] [--push] [--simple] [--effort max|xhigh|high|medium|low] [--model top|high|middle|low]
+$address-github-issues [issue-number-or-url | --label <label>] [--no-pr] [--no-commit] [--push] [--simple] [--batch-testing] [--effort max|xhigh|high|medium|low] [--model top|high|middle|low]
 ```
 
 | Mode | Workspace | Commits | Remote delivery |
@@ -87,7 +87,8 @@ every commit (effectively a no-op when only one commit is made before the
 standard PR push, while pushing immediately after any additional or CI-fix
 commit). Flags without an issue or label select all open issues; unknown flags,
 multiple labels, multiple issue targets, combining a label filter with an
-explicit issue target, or combining `--push` with `--no-commit` are rejected.
+explicit issue target, combining `--push` with `--no-commit`, or invalid/repeated
+`--batch-testing` syntax are rejected.
 
 `--simple` starts every step directly in the current agent's existing session:
 preflight, inventory, triage, investigation, implementation, verification, and
@@ -101,6 +102,35 @@ when those flags are supplied. For example:
 
 ```text
 $address-github-issues 123 --simple --no-pr
+```
+
+`--batch-testing` speeds up execution in resource-constrained environments
+where there are not enough resources to run even two test suites in parallel. It
+works with every scope, delivery mode, `--push`, `--simple`, `--effort`, and
+`--model`:
+
+- **Unit tests and static code checks** (linters, formatters, type-checkers,
+  build/syntax checks) still run after each effort change, serialized across
+  parallel coordinators so two test suites never run concurrently.
+- **Resource-heavy and time-consuming tests** (E2E tests, integration tests,
+  testcontainers, browser tests, Playwright, and other tests that launch
+  additional processes or infrastructure) run **only once at the very end**
+  after all efforts finish (holding final `main`/PR integration, `--push` to
+  `origin/main`, issue closure, and effort worktree cleanup, and retaining
+  previous effort coordinators until the final batch passes; dependent efforts
+  branch from validated prerequisite branches).
+- If that final batch run identifies any defects, the workflow spawns **one
+  single transient triaging subagent** to determine which **previous
+  coordinator(s)** own the fixes and routes the fixes back to them (each
+  applying fixes in its worktree, re-running unit tests and static code checks,
+  and re-running the heavy batch test once, within the cumulative five-cycle
+  limit per effort). In `--simple`, the current session performs the final batch
+  run, defect triage, and fixes directly without subagents.
+
+For example:
+
+```text
+$address-github-issues --no-pr --batch-testing
 ```
 
 In the standard workflow, `--effort` overrides the reasoning effort for every
@@ -167,16 +197,21 @@ running separate per-issue runs. Issues are not serialized solely because they
 require browser tests on the same port or otherwise use a singleton testing
 entity; instead, the workflow isolates per-worktree test resources when feasible,
 serializes only the contested test step while keeping implementation parallel, or
-groups compatible issues together.
+groups compatible issues together. Under `--batch-testing`, resource-heavy and
+time-consuming suites are deferred to the single final batch run, and per-effort
+test-suite runs serialize across parallel coordinators so two test suites never
+run in parallel.
 Before delivery, agents serialize integration across concurrent agents and runs,
 rebase onto the latest local `main`, resolve conflicts, rerun applicable checks,
 and fast-forward `main` with `--ff-only` (pushing `main` to `origin/main` when
 `--push` is supplied). No merge commits are created on `main`. Dependent efforts
-start from `main` after their prerequisites are integrated. Once changes are
-merged into local `main` (and pushed when `--push` is supplied) in `--no-pr`
-mode, any worktrees created as part of the workflow are unregistered and fully
-deleted along with all contents on disk; default PR mode and `--no-commit`
-retain their worktrees.
+start from `main` after their prerequisites are integrated (or branch from
+validated prerequisite branches when `--batch-testing` holds integration until
+the final batch passes). Once changes are merged into local `main` (and pushed
+when `--push` is supplied) in `--no-pr` mode, any worktrees created as part of
+the workflow are unregistered and fully deleted along with all contents on disk;
+default PR mode and `--no-commit` retain their worktrees (though any temporary
+combined batch-test worktree is removed once `--batch-testing` completes).
 
 `--no-commit` keeps efforts sequential in one dedicated run worktree, where later
 issues can use earlier validated changes. It leaves those changes uncommitted
@@ -190,8 +225,9 @@ still omitting PR-only checks and PR delivery.
 Both workflows exercise required tooling before implementation. Unexpected setup,
 dependency, test infrastructure, formatting, or reporting failures must be fixed
 in one grouped recovery round per effort, outside the five substantive correction
-cycles shared across local checks and CI. Separate heavyweight cycles for routine
-tooling repairs are forbidden; unresolved tooling after that round blocks delivery.
+cycles shared across local checks, batch-test defect fixes, and CI. Separate
+heavyweight cycles for routine tooling repairs are forbidden; unresolved tooling
+after that round blocks delivery.
 
 ## Requirements
 
